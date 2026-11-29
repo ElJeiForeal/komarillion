@@ -14,10 +14,14 @@
 
 body, html {
     width: 100%;
-    height: 100%;
+    height: 100vh;      /* fallback */
+    height: 100dvh;     /* modern browsers */
     overflow: hidden;
     background-color: #6ec6ff;
     font-family: var(--pixel-font);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
 }
 
 canvas {
@@ -25,7 +29,10 @@ canvas {
     width: 100%;
     height: 100%;
     image-rendering: pixelated;
+    touch-action: none;
 }
+
+button { touch-action: manipulation; }
 
 #ui-layer {
     position: absolute;
@@ -133,18 +140,23 @@ h1 {
     transform: translateY(-20px);
     transition: opacity 0.4s ease, transform 0.4s ease;
     pointer-events: none;
+    max-height: 42vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 #question-box.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
 
 #input-area {
-    position: absolute;
-    bottom: 40px;
+    position: fixed;                 /* was: absolute */
+    bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);     /* was: none — needed now that it's fixed */
     display: flex;
     flex-direction: row;
     align-items: center;
     gap: 15px;
-    width: 100%;
+    width: calc(100% - 24px);
     max-width: 600px;
     opacity: 0;
     pointer-events: none;
@@ -440,4 +452,169 @@ h1 {
     border-left: 4px solid #555;
 }
 
+/* ============================================================
+   MOBILE / TOUCH RESPONSIVENESS
+   ============================================================ */
 
+/* Disable hover-only effects on touch devices */
+@media (hover: none) {
+    #start-btn:hover           { background-color: #ffffff; }
+    #audio-toggle:hover        { background: rgba(10, 8, 30, 0.85); }
+    .see-answers-btn:hover     { background: #444; }
+    .filter-btn:hover          { background: #333; }
+}
+
+/* Tablet / large phone */
+@media (max-width: 900px) {
+    h1 {
+        font-size: clamp(2rem, 10vw, 4rem);
+        letter-spacing: 2px;
+    }
+    #question-box { margin-top: 100px; }
+}
+
+/* Phones */
+@media (max-width: 600px) {
+    /* Main menu */
+    #title-container { animation: none; }        /* floats are jarring on small screens */
+    #main-menu { gap: 24px; margin-top: 8vh; padding: 0 16px; }
+    h1 {
+        font-size: clamp(1.5rem, 9vw, 2.6rem);
+        letter-spacing: 1px;
+        text-align: center;
+    }
+    #start-btn {
+        font-size: 1rem;
+        padding: 16px 22px;
+        border-width: 3px;
+    }
+
+    /* Top HUD */
+    #top-hud { top: 8px; padding: 0 8px; }
+    .hud-item {
+        padding: 6px 9px;
+        font-size: 0.65rem;
+        border-width: 3px;
+        border-radius: 6px;
+    }
+
+    /* Question card */
+    #question-box {
+        margin-top: 82px;
+        font-size: 0.9rem;
+        padding: 14px;
+        border-width: 3px;
+        max-width: calc(100vw - 20px);
+        max-height: 36vh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Input bar */
+    #input-area {
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        padding: 0 8px;
+        gap: 8px;
+        flex-wrap: nowrap;
+    }
+    #timer-display {
+        padding: 10px 10px;
+        font-size: 0.7rem;
+        border-width: 3px;
+        min-width: 58px;
+    }
+    #answer-input {
+        font-size: 16px;              /* MUST stay 16px — prevents iOS zoom */
+        padding: 10px 12px;
+        border-width: 3px;
+        min-width: 0;
+    }
+    #submit-btn {
+        font-size: 0.72rem;
+        padding: 10px 12px;
+        border-width: 3px;
+        white-space: nowrap;
+    }
+
+    /* Feedback */
+    #feedback-title  { font-size: 1.4rem; }
+    #feedback-answer { font-size: 0.95rem; }
+    #feedback-points { font-size: 1.2rem; }
+    #next-btn {
+        font-size: 0.85rem;
+        padding: 12px 18px;
+        border-width: 3px;
+    }
+
+    /* Popups */
+    #invalid-popup,
+    #autocorrect-popup {
+        font-size: 0.68rem;
+        padding: 8px 12px;
+        max-width: 92vw;
+        white-space: normal;
+        text-align: center;
+    }
+    #invalid-popup     { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+    #autocorrect-popup { bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+
+    /* Summary screen */
+    #summary-screen.show {
+        padding: 20px 10px 90px !important;
+    }
+    .summary-content {
+        padding: 14px;
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        max-height: none;
+        border-width: 3px;
+    }
+    .summary-content h2 { font-size: 1.25rem; margin-bottom: 12px; }
+    #summary-stats {
+        flex-direction: column;
+        gap: 6px;
+        font-size: 0.8rem;
+        padding: 10px;
+        text-align: center;
+    }
+    #rarity-legend h3 { font-size: 0.85rem; }
+    #rarity-legend li { font-size: 0.68rem; gap: 6px; }
+    .rarity-color { width: 12px; height: 12px; }
+    #history-container h3 { font-size: 0.85rem; }
+    .history-item { padding: 10px; font-size: 0.68rem; }
+    .history-item .q-title { font-size: 0.72rem; }
+    .see-answers-btn {
+        font-size: 0.6rem;
+        padding: 7px 10px;
+        width: 100%;
+    }
+    .filter-btn  { font-size: 0.55rem; padding: 5px 8px; }
+    .answer-tag  { font-size: 0.6rem; padding: 4px 7px; }
+    .answer-breakdown-label { font-size: 10px; letter-spacing: 2px; padding-bottom: 16px; }
+
+    /* Audio toggle – keep ≥44 px tap target */
+    #audio-toggle {
+        width: 44px;
+        height: 44px;
+        right: calc(10px + env(safe-area-inset-right, 0px));
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+    #audio-toggle svg { width: 22px; height: 22px; }
+}
+
+/* Very small phones */
+@media (max-width: 380px) {
+    .hud-item { font-size: 0.58rem; padding: 5px 6px; }
+    #question-box { font-size: 0.82rem; }
+    #feedback-title { font-size: 1.2rem; }
+    #submit-btn { font-size: 0.65rem; padding: 10px; }
+}
+
+/* Landscape phones — reclaim vertical space */
+@media (max-height: 480px) and (orientation: landscape) {
+    #question-box { margin-top: 60px; max-height: 40vh; font-size: 0.85rem; }
+    #top-hud { top: 4px; }
+    #input-area { bottom: 8px; }
+    h1 { font-size: clamp(1.4rem, 5vw, 2rem); }
+}
