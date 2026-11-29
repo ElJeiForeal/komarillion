@@ -2,6 +2,8 @@
    KOMARILLION - game.js
    Subtle TV texture (soft noise + faint light bar), 8-bit font,
    icon audio toggle (bottom right, M key), fixed game-over screen.
+   Mobile-compatible: viewport handling, soft-keyboard awareness,
+   touch-friendly hover gating.
    ===================================================================== */
 
 const canvas = document.getElementById('gameCanvas');
@@ -13,6 +15,9 @@ function resize() {
     height = canvas.height = window.innerHeight;
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 150));
+// dvh on mobile can lag behind — resize again after the layout settles
+window.addEventListener('pageshow', resize);
 resize();
 
 // --- SAFE STORAGE ---------------------------------------------------
@@ -112,7 +117,9 @@ const SFX = {
             overflow-y: auto !important;
             overflow-x: hidden !important;
             height: 100vh !important;
+            height: 100dvh !important;
             max-height: 100vh !important;
+            max-height: 100dvh !important;
             padding: 40px 20px 90px !important;
             box-sizing: border-box !important;
             background: rgba(6, 4, 18, 0.93);
@@ -356,6 +363,34 @@ const questionsDisplay = $('questions-display'), topHud = $('top-hud'), timerDis
 const summaryScreen = $('summary-screen'), finalScore = $('final-score');
 const finalHeight = $('final-height'), historyList = $('history-list');
 const nextBtnDefaultLabel = nextBtn ? nextBtn.innerText : 'NEXT';
+
+// --- MOBILE SOFT KEYBOARD HANDLING --------------------------------------
+function handleViewportChange() {
+    const vv = window.visualViewport;
+    if (!vv || !inputArea) return;
+
+    // Distance the soft keyboard covers at the bottom of the layout viewport
+    const keyboardHeight = Math.max(
+        0,
+        window.innerHeight - vv.height - vv.offsetTop
+    );
+
+    if (keyboardHeight > 80 && inputArea.classList.contains('show')) {
+        inputArea.style.bottom = (keyboardHeight + 12) + 'px';
+    } else {
+        inputArea.style.bottom = '';  // falls back to the CSS safe-area value
+    }
+}
+
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', handleViewportChange);
+    window.visualViewport.addEventListener('scroll', handleViewportChange);
+}
+
+if (answerInput) {
+    answerInput.addEventListener('focus', () => setTimeout(handleViewportChange, 300));
+    answerInput.addEventListener('blur',  () => setTimeout(handleViewportChange, 150));
+}
 
 // --- RULER --------------------------------------------------------------
 function drawRuler() {
@@ -1059,9 +1094,11 @@ async function loadRandomQuestion() {
             questionBox.classList.add('show');
             inputArea.classList.add('show');
             answerInput.value = '';
-            answerInput.focus();
+            // Don't force-focus on touch devices — iOS blocks programmatic focus
+            if (window.matchMedia('(hover: hover)').matches) answerInput.focus();
             submitBtn.disabled = false;
             startTimer();
+            handleViewportChange();
         }, 400);
     } catch (error) {
         console.error('Failed to load question:', error);
@@ -1464,16 +1501,19 @@ nextBtn.addEventListener('click', () => {
     loadRandomQuestion();
 });
 
-document.addEventListener('mouseover', e => {
-    const btn = e.target.closest && e.target.closest('button');
-    if (!btn || btn._lastHover === true || btn.disabled) return;
-    btn._lastHover = true;
-    SFX.play('hover', 0.25);
-});
-document.addEventListener('mouseout', e => {
-    const btn = e.target.closest && e.target.closest('button');
-    if (btn) btn._lastHover = false;
-});
+// Global hover sound — only on devices that actually hover
+if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    document.addEventListener('mouseover', e => {
+        const btn = e.target.closest && e.target.closest('button');
+        if (!btn || btn._lastHover === true || btn.disabled) return;
+        btn._lastHover = true;
+        SFX.play('hover', 0.25);
+    });
+    document.addEventListener('mouseout', e => {
+        const btn = e.target.closest && e.target.closest('button');
+        if (btn) btn._lastHover = false;
+    });
+}
 
 // Global keys: Enter = primary action, M = mute
 let enterKeyLock = false;
