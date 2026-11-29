@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Komarillion</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <!-- Main Menu -->
+        <div id="main-menu">
+            <div id="title-container">
+                <h1>KOMARILLION</h1>
+            </div>
+            <button id="start-btn">DAILY QUESTIONS</button>
+        </div>
+
+        <!-- In-Game UI -->
+        <div id="game-ui">
+            <!-- Top HUD -->
+            <div id="top-hud">
+                <div id="score-display" class="hud-item">SCORE: 0</div>
+                <div id="questions-display" class="hud-item">Q: 0 / 7</div>
+                <div id="height-display" class="hud-item">0m</div>
+            </div>
+            
+            <!-- Question -->
+            <div id="question-box">
+                <span id="question-text">Loading...</span>
+            </div>
+
+            <!-- Main Feedback Screen -->
+            <div id="feedback-text">
+                <div id="feedback-title"></div>
+                <div id="feedback-answer"></div>
+                <div id="feedback-points"></div>
+                <button id="next-btn">NEXT QUESTION</button>
+            </div>
+
+            <!-- Popups -->
+            <div id="invalid-popup">Not a valid answer</div>
+            <div id="autocorrect-popup">
+                <span id="autocorrect-original"></span>
+                <span id="autocorrect-predicted"></span>
+            </div>
+
+            <!-- Input Area -->
+            <div id="input-area">
+                <div id="timer-display">25s</div>
+                <input type="text" id="answer-input" placeholder="Type your answer..." autocomplete="off">
+                <button id="submit-btn">SUBMIT</button>
+            </div>
+        </div>
+
+        <!-- GAME OVER SUMMARY SCREEN -->
+        <div id="summary-screen">
+            <div class="summary-content">
+                <h2>GAME OVER</h2>
+                <div id="summary-stats">
+                    <p>Final Score: <span id="final-score">0</span></p>
+                    <p>Max Height: <span id="final-height">0</span>m</p>
+                </div>
+
+                <div id="rarity-legend">
+                    <h3>Rarity Values</h3>
+                    <ul>
+                        <li><span class="rarity-color" style="background:#8a8d91"></span> საჯარო სკოლელი (10 pts)</li>
+                        <li><span class="rarity-color" style="background:#00f0ff"></span> ვეკუელი (30 pts)</li>
+                        <li><span class="rarity-color" style="background:#ff6b6b"></span> საშაბათოს მოსწავლე (60 pts)</li>
+                        <li><span class="rarity-color" style="background:#8e44ad"></span> საღამო სკოლელი (100 pts)</li>
+                        <li><span class="rarity-color" style="background:#f1c40f"></span> კომაროველი (500 pts)</li>
+                    </ul>
+                </div>
+
+                <div id="history-container">
+                    <h3>Question Breakdown</h3>
+                    <div id="history-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="fuzzy.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
