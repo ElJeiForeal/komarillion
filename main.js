@@ -36,6 +36,11 @@ const SFX = {
     load(name, file) {
         const audio = new Audio(this.folder + file);
         audio.preload = 'auto';
+        audio.addEventListener('error', () => {
+            if (audio._warned) return;
+            audio._warned = true;
+            console.warn(`[SFX] Could not load "${this.folder + file}" (${name}).`);
+        });
         this.cache[name] = audio;
         return audio;
     },
@@ -65,11 +70,11 @@ const SFX = {
 };
 
 [
-    ['click', 'click2.ogg'], ['hover', 'hover.mp3'], ['correct', 'correct.mp3'],
-    ['wrong', 'wrong.ogg'], ['tierUp', 'tier_up.mp3'], ['ultimate', 'ultimate.mp3'],
-    ['wind', 'wind.mp3'], ['tick', 'tick.wav'], ['tickUrgent', 'tick.wav'],
+    ['click', 'click2.ogg'], ['hover', 'hover.wav'], ['correct', 'correct.wav'],
+    ['wrong', 'wrong.ogg'], ['tierUp', 'tier_up.wav'], ['ultimate', 'ultimate.wav'],
+    ['wind', 'wind.wav'], ['tick', 'tick.wav'], ['tickUrgent', 'tick_urgent.wav'],
     ['timeout', 'timeout.wav'], ['autocorrect', 'autocorrect.ogg'],
-    ['gameStart', 'game_start.ogg'], ['gameOver', 'game_over.mp3'], ['whoosh', 'whoosh.mp3']
+    ['gameStart', 'game_start.wav'], ['gameOver', 'game_over.wav'], ['whoosh', 'whoosh.mp3']
 ].forEach(([n, f]) => SFX.load(n, f));
 
 // --- FONT + STYLES ------------------------------------------------------
@@ -87,7 +92,13 @@ const SFX = {
             src: local('Press Start 2P'), url('Assets/Fonts/PressStart2P-Regular.ttf') format('truetype');
             font-display: swap;
         }
-        :root { --pixel: 'Press Start 2P', 'PS2P-Local', 'Noto Sans Georgian', 'Courier New', monospace; }
+        @font-face {
+            font-family: 'NotoGeorgian-Local';
+            src: url('Assets/Fonts/NotoSansGeorgian-Variable.ttf') format('truetype');
+            font-weight: 100 900;
+            font-display: swap;
+        }
+        :root { --pixel: 'Press Start 2P', 'PS2P-Local', 'Noto Sans Georgian', 'NotoGeorgian-Local', 'Courier New', monospace; }
 
         html, body, button, input, textarea, div, span, p, h1, h2, h3, h4, label {
             font-family: var(--pixel) !important;
@@ -206,7 +217,9 @@ let timeLeft = 0, timerInterval = null;
 let questionHistory = [];
 let dailyQuestionQueue = [];
 let loadFailures = 0;
+let isLoadingQuestion = false;
 let currentQuestionText = '';
+const RUNNING_FROM_FILE = location.protocol === 'file:';
 let currentQuestionAnswers = [[], [], [], [], []];
 
 // --- EASING -------------------------------------------------------------
@@ -998,6 +1011,9 @@ async function loadSettings() {
         }
     } catch (error) {
         console.error('Could not load settings.conf, using defaults.', error);
+        if (RUNNING_FROM_FILE) {
+            console.error('file:// blocks fetch(). Serve the folder over HTTP, e.g. "python3 serve.py".');
+        }
     }
     maxHeight = MaxQuestionAmount * 5000;
     buildStars();
@@ -1014,6 +1030,7 @@ function resetRun() {
     isAnimatingCamera = false;
     isGameOver = false;
     loadFailures = 0;
+    isLoadingQuestion = false;
     questionHistory = [];
     birds = []; planes = []; shootingStars = []; satellites = []; windLines = [];
     shakeIntensity = 0;
@@ -1058,7 +1075,7 @@ function restartGame() {
 
 // --- QUESTION LOADING --------------------------------------------------------------
 async function loadRandomQuestion() {
-    if (isGameOver) return;
+    if (isGameOver || isLoadingQuestion) return;
 
     inputArea.classList.remove('show');
     questionBox.classList.remove('show');
@@ -1075,6 +1092,7 @@ async function loadRandomQuestion() {
     if (dailyQuestionQueue.length === 0) dailyQuestionQueue = daily();
 
     const questionNumber = dailyQuestionQueue.shift();
+    isLoadingQuestion = true;
     try {
         const response = await fetch(`questions/q${questionNumber}.txt`);
         if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -1108,9 +1126,13 @@ async function loadRandomQuestion() {
         } else if (questionsAsked > 0) {
             endGame();
         } else {
-            questionText.innerText = 'Error loading question files.';
+            questionText.innerText = RUNNING_FROM_FILE
+                ? 'Cannot load questions from file:// — run "python3 serve.py" and open http://localhost:8000'
+                : 'Error loading question files.';
             questionBox.classList.add('show');
         }
+    } finally {
+        isLoadingQuestion = false;
     }
 }
 
@@ -1156,7 +1178,7 @@ function parseQuestionText(text) {
         if (line.startsWith('!?!"')) question = line.substring(4).replace(/"$/, '');
         else if (/^\d\[/.test(line)) tier = parseInt(line[0], 10);
         else if (line === ']') tier = -1;
-        else if (tier >= 0 && tier <= 4) answers[tier].push(line.toLowerCase());
+        else if (tier >= 0 && tier <= 4) answers[tier].push(line);
     }
     return { question, answers };
 }
@@ -1190,9 +1212,20 @@ function localClosest(input, list) {
 }
 
 function findAnswerWithFuzzy(userAnswer) {
+    // If the same answer appears in several tiers, the highest tier wins
+    // (otherwise an easy duplicate would shadow the better reward).
     const flat = [];
+    const indexByText = new Map();
     for (let tier = 0; tier < 5; tier++) {
-        for (const ans of currentQuestionAnswers[tier]) flat.push({ text: ans, tier });
+        for (const ans of currentQuestionAnswers[tier]) {
+            const key = ans.trim().toLowerCase();
+            if (indexByText.has(key)) {
+                flat[indexByText.get(key)].tier = tier;
+                continue;
+            }
+            indexByText.set(key, flat.length);
+            flat.push({ text: ans, tier });
+        }
     }
     if (!flat.length) return null;
 
@@ -1243,6 +1276,13 @@ function submitAnswer() {
 
     const tierIndex = match.tier;
     const tierData = TITLES[tierIndex];
+    if (!tierData) {
+        // Matched text is not tied to a valid tier (corrupt question file).
+        showInvalidPopup();
+        questionBox.classList.add('show');
+        inputArea.classList.add('show');
+        return;
+    }
 
     if (tierIndex === 4) {
         SFX.play('ultimate', 1.0);
@@ -1307,7 +1347,7 @@ function handleTimeOut() {
     autocorrectPopup.classList.remove('show');
     answerInput.blur();
 
-    feedbackTitle.innerText = 'არაფერი ჩაგიწერია';
+    feedbackTitle.innerText = 'NOTHING LANDED';
     feedbackAnswer.innerText = '_';
     feedbackPoints.innerText = '+0 PTS';
     feedbackTitle.style.color = '#ff4d4d';
@@ -1544,3 +1584,8 @@ document.addEventListener('keydown', e => {
 summaryScreen.classList.remove('show');
 TV.init();
 requestAnimationFrame(animate);
+
+if (RUNNING_FROM_FILE) {
+    const warning = $('file-warning');
+    if (warning) warning.hidden = false;
+}
