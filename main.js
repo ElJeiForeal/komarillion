@@ -1307,7 +1307,7 @@ function handleTimeOut() {
     autocorrectPopup.classList.remove('show');
     answerInput.blur();
 
-    feedbackTitle.innerText = 'NOTHING LANDED';
+    feedbackTitle.innerText = 'არაფერი ჩაგიწერია';
     feedbackAnswer.innerText = '_';
     feedbackPoints.innerText = '+0 PTS';
     feedbackTitle.style.color = '#ff4d4d';
